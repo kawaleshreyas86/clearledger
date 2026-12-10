@@ -1,0 +1,19 @@
+# Compiled binaries & build artifacts
+/bin/
+*.exe
+*.out
+*.test
+
+# Coverage & profiling
+coverage.out
+*.prof
+
+# Local environment overrides
+.env
+.env.local
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
