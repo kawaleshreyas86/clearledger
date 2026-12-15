@@ -64,3 +64,12 @@ func TestLoadInvalidDuration(t *testing.T) {
 		t.Fatal("Load() expected error for negative SHUTDOWN_TIMEOUT, got nil")
 	}
 }
+
+func TestLoadInvalidDBPoolBounds(t *testing.T) {
+	t.Setenv("DB_MAX_CONNS", "5")
+	t.Setenv("DB_MIN_CONNS", "10")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() expected error when DB_MIN_CONNS > DB_MAX_CONNS, got nil")
+	}
+}

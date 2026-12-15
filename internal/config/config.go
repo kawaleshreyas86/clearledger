@@ -24,6 +24,8 @@ type Config struct {
 
 	// Backing service endpoints (used starting in Phases 2, 7, and 8)
 	DatabaseURL  string
+	DBMaxConns   int32
+	DBMinConns   int32
 	RedisAddr    string
 	KafkaBrokers []string
 }
@@ -55,6 +57,14 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	dbMaxConns, err := getEnvInt32("DB_MAX_CONNS", 25)
+	if err != nil {
+		return Config{}, err
+	}
+	dbMinConns, err := getEnvInt32("DB_MIN_CONNS", 5)
+	if err != nil {
+		return Config{}, err
+	}
 
 	cfg := Config{
 		HTTPAddr:          getEnv("HTTP_ADDR", ":8080"),
@@ -65,6 +75,8 @@ func Load() (Config, error) {
 		IdleTimeout:       idleTimeout,
 		ShutdownTimeout:   shutdownTimeout,
 		DatabaseURL:       getEnv("DATABASE_URL", "postgres://clearledger:clearledger@localhost:5433/clearledger?sslmode=disable"),
+		DBMaxConns:        dbMaxConns,
+		DBMinConns:        dbMinConns,
 		RedisAddr:         getEnv("REDIS_ADDR", "localhost:6380"),
 		KafkaBrokers:      splitCSV(getEnv("KAFKA_BROKERS", "localhost:9092")),
 	}
@@ -85,6 +97,15 @@ func (c Config) Validate() error {
 	}
 	if c.ReadHeaderTimeout <= 0 || c.ReadTimeout <= 0 || c.WriteTimeout <= 0 || c.IdleTimeout <= 0 {
 		return fmt.Errorf("HTTP timeouts must all be positive")
+	}
+	if strings.TrimSpace(c.DatabaseURL) == "" {
+		return fmt.Errorf("DATABASE_URL must not be empty")
+	}
+	if c.DBMaxConns <= 0 {
+		return fmt.Errorf("DB_MAX_CONNS must be positive, got %d", c.DBMaxConns)
+	}
+	if c.DBMinConns < 0 || c.DBMinConns > c.DBMaxConns {
+		return fmt.Errorf("DB_MIN_CONNS (%d) must be between 0 and DB_MAX_CONNS (%d)", c.DBMinConns, c.DBMaxConns)
 	}
 	if len(c.KafkaBrokers) == 0 {
 		return fmt.Errorf("KAFKA_BROKERS must contain at least one broker address")
@@ -113,6 +134,18 @@ func getEnvDuration(key string, fallback time.Duration) (time.Duration, error) {
 		return 0, fmt.Errorf("invalid duration for %s=%q: %w", key, raw, err)
 	}
 	return d, nil
+}
+
+func getEnvInt32(key string, fallback int32) (int32, error) {
+	raw, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return fallback, nil
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("invalid integer for %s=%q: %w", key, raw, err)
+	}
+	return int32(v), nil
 }
 
 func parseLogLevel(raw string) (slog.Level, error) {
