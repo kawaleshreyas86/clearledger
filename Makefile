@@ -1,8 +1,10 @@
-.PHONY: up down ps logs run-api build vet fmt test
+DATABASE_URL ?= postgres://clearledger:clearledger@localhost:5433/clearledger?sslmode=disable
+
+.PHONY: up down clean-infra ps logs migrate-up migrate-down psql run-api build vet fmt test
 
 # Start local backing infrastructure (PostgreSQL 16, Redis 7, Kafka KRaft)
 up:
-	docker compose up -d
+	docker compose up -d --wait
 
 # Stop and remove containers (preserves volumes)
 down:
@@ -17,6 +19,17 @@ ps:
 
 logs:
 	docker compose logs -f
+
+# Apply / roll back SQL schema migrations using golang-migrate
+migrate-up:
+	migrate -path migrations -database "$(DATABASE_URL)" up
+
+migrate-down:
+	migrate -path migrations -database "$(DATABASE_URL)" down 1
+
+# Open an interactive psql shell inside the Postgres container
+psql:
+	docker exec -it clearledger-postgres psql -U clearledger -d clearledger
 
 # Run the Ledger HTTP API locally
 run-api:
